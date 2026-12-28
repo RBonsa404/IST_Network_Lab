@@ -1,0 +1,58 @@
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+#if !CLUB_LEGER
+using UnityEngine.Rendering.HighDefinition;
+#endif
+
+/// Cabine d'ascenseur : modèle à lumière cuite, posé dans la gaine à l'étage des labos et dans la scène de lancement.
+public static partial class ImportCordon
+{
+    const string CAB = "Assets/Equipements/24-Maison-du-reseau/Cabine.prefab";
+#if !CLUB_LEGER
+    public static void CabineAscenseur()
+    {
+        F = new Fiche { dossier = "24-Maison-du-reseau" }; File.Copy("../Blender/24-Maison-du-reseau/export/Cabine.fbx", MA + "Modeles/Cabine.fbx", true); File.Copy("../Textures/24-Maison-du-reseau/cabine.png", T + "cabine.png", true); File.Copy("../Blender/24-Maison-du-reseau/export/Gaine.fbx", MA + "Modeles/Gaine.fbx", true); File.Copy("../Textures/24-Maison-du-reseau/gaine.png", T + "gaine.png", true); AssetDatabase.Refresh();
+        var tx = Tex("cabine", true, false); var ma = Simple("Cabine_cuite", Color.white, 0, 0, 215, tx); /* blanc de l'image : la luminance qui sort blanche à l'exposition 7,4 du jeu */ ma.SetColor("_BaseColor", Color.black); EditorUtility.SetDirty(ma); var ec = Simple("Cabine_ecran", Color.black, .3f, 0); var ga = Simple("Gaine_cuite", Color.white, 0, 0, 480, Tex("gaine", true, false)); ga.SetColor("_BaseColor", Color.black); EditorUtility.SetDirty(ga); var vb = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.FindAssets("Vitre t:Material").Select(AssetDatabase.GUIDToAssetPath).First(x => Path.GetFileName(x) == "Vitre.mat")); var ve = AssetDatabase.LoadAssetAtPath<Material>(MA + "Vitre_cabine.mat"); if (!ve) { ve = new Material(vb); AssetDatabase.CreateAsset(ve, MA + "Vitre_cabine.mat"); } else ve.CopyPropertiesFromMaterial(vb); ve.SetColor("_BaseColor", new(.03f, .05f, .06f, .10f)); ve.SetFloat("_Smoothness", .9f); ve.SetFloat("_Metallic", 0); ve.SetFloat("_EnableBlendModePreserveSpecularLighting", 0); /* sinon le ciel, loin dehors, blanchit la gaine */ UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(ve); EditorUtility.SetDirty(ve);
+        // la lumière est déjà dans les images : rien d'autre ne doit s'y ajouter, sinon la cabine change d'aspect selon l'endroit où elle se trouve
+        void Seul(Material a) { var k_ = a.GetColor("_EmissiveColor"); var te = a.GetTexture("_EmissiveColorMap"); a.shader = Shader.Find("HDRP/Unlit"); a.SetColor("_UnlitColor", Color.black); a.SetTexture("_UnlitColorMap", null); a.SetColor("_EmissiveColor", k_); a.SetTexture("_EmissiveColorMap", te); UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(a); EditorUtility.SetDirty(a); } Seul(ma); Seul(ga); Seul(ec);
+        ve.shader = Shader.Find("HDRP/Unlit"); ve.SetColor("_UnlitColor", new(.03f, .05f, .06f, .10f)); UnityEngine.Rendering.HighDefinition.HDMaterial.SetSurfaceType(ve, true); ve.renderQueue = 3000; UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(ve); EditorUtility.SetDirty(ve);
+        var o = new GameObject("Cabine");
+        GameObject Mod(string f, string n, Transform p) { string c = MA + "Modeles/" + f + ".fbx"; var i = (ModelImporter)AssetImporter.GetAtPath(c); i.materialImportMode = ModelImporterMaterialImportMode.None; i.importAnimation = i.importCameras = i.importLights = false; i.importNormals = ModelImporterNormals.Import; i.SaveAndReimport(); var g = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(c)); PrefabUtility.UnpackPrefabInstance(g, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction); g.name = n; g.transform.SetParent(p, false); foreach (var r in g.GetComponentsInChildren<MeshRenderer>()) { r.sharedMaterials = new[] { r.name == "Cabine_ecran" ? ec : r.name.Contains("vitre") ? ve : f == "Gaine" ? ga : ma }; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveGI = ReceiveGI.LightProbes; } return g; }
+        Transform Ob(GameObject g, string n) => g.GetComponentsInChildren<Transform>().First(t => t.name == n); var k = o.AddComponent<Cabine>(); var g1 = Mod("Cabine", "Parois", o.transform); k.parois = g1.transform; k.portes = new[] { Ob(g1, "Cabine_porte_G"), Ob(g1, "Cabine_porte_D") }; Ob(g1, "Cabine_vitre_G").SetParent(k.portes[0], true); Ob(g1, "Cabine_vitre_D").SetParent(k.portes[1], true); k.cuits = g1.GetComponentsInChildren<Renderer>().Where(r => r.sharedMaterial == ma).ToArray();
+        var gr = new GameObject("Gaine"); gr.transform.SetParent(o.transform, false); k.gaine = gr.transform; var g3 = Mod("Gaine", "Modules", gr.transform); Transform Copie(string n, string nn) { var t = new GameObject(nn).transform; t.SetParent(gr.transform, false); var x = Object.Instantiate(Ob(g3, n).gameObject, t, true); x.name = n; return t; }
+        k.paliers = new[] { Copie("Gaine_palier", "Palier_0"), Copie("Gaine_palier", "Palier_1"), Copie("Gaine_palier", "Palier_2") }; foreach (var pa in k.paliers) foreach (var va in new[] { "Gaine_vantail_G", "Gaine_vantail_D" }) { var x = Object.Instantiate(Ob(g3, va).gameObject, pa, true); x.name = va; } k.voiles = Enumerable.Range(0, 8).Select(q => Copie("Gaine_voile", "Voile_" + q)).ToArray(); k.numeros = new[] { Copie("Gaine_num_1", "Numero_1"), Copie("Gaine_num_2", "Numero_2") }; V("vantaux de la gaine", Ob(g3, "Gaine_vantail_G").GetComponent<Renderer>().bounds.center.x < -.2f, "gauche à gauche"); Object.DestroyImmediate(g3); V("gaine", gr.GetComponentsInChildren<Renderer>().Length == 19, "3 paliers et leurs vantaux, 8 voiles, 2 numéros");
+        var ba = new GameObject("Barriere").AddComponent<BoxCollider>(); ba.transform.SetParent(o.transform, false); ba.center = new(0, 1.05f, -1.04f); ba.size = new(1.1f, 2.1f, .05f); k.barrieres = new Collider[] { ba };
+        void Bo(float x0, float x1, float y0, float y1, float z0, float z1) { var b = o.AddComponent<BoxCollider>(); b.center = new((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.size = new(x1 - x0, y1 - y0, z1 - z0); } Bo(-.93f, .93f, -.10f, 0, -1.10f, 1.03f); Bo(-.93f, -.90f, 0, 2.3f, -1.1f, 1.03f); Bo(.90f, .93f, 0, 2.3f, -1.1f, 1.03f); Bo(-.93f, .93f, 0, 2.3f, .99f, 1.03f); Bo(-.93f, -.55f, 0, 2.3f, -1.06f, -.97f); Bo(.55f, .93f, 0, 2.3f, -1.06f, -.97f); Bo(-.93f, .93f, 2.3f, 2.36f, -1.1f, 1.03f);
+        var bg = new Bounds(k.portes[0].GetComponent<Renderer>().bounds.center, Vector3.zero); V("portes de la cabine", bg.center.x < -.2f && k.portes[1].GetComponent<Renderer>().bounds.center.x > .2f && bg.center.z < -1, $"gauche en {bg.center}"); PrefabUtility.SaveAsPrefabAsset(o, CAB); Object.DestroyImmediate(o); AssetDatabase.SaveAssets(); Debug.Log("CORDON CONTROLE " + (ok ? "OK" : "ECART")); EditorApplication.Exit(ok ? 0 : 3);
+    }
+    /// Une scène assemblée avant les portes de chaque étage : on y pose celles qui manquent, d'après le modèle.
+    static void Paliers()
+    {
+        var m = GameObject.Find("Murs_et_sols"); if (!m) return; var src = AssetDatabase.LoadAssetAtPath<GameObject>(MA + "Modeles/Maison.fbx"); var ino = m.GetComponentsInChildren<MeshRenderer>(true).First(r => r.name == "Palier_porte_G");
+        foreach (var n in new[] { "Palier_porte_G0", "Palier_porte_D0", "Palier_porte_G2", "Palier_porte_D2" }) { if (m.GetComponentsInChildren<Transform>(true).Any(t => t.name == n)) continue; var s = src.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == n); if (!s) continue; var o = Object.Instantiate(s.gameObject, m.transform); o.name = n; o.transform.SetLocalPositionAndRotation(s.localPosition, s.localRotation); o.transform.localScale = s.localScale; var r = o.GetComponent<MeshRenderer>(); r.sharedMaterials = ino.sharedMaterials; r.receiveGI = ReceiveGI.LightProbes; GameObjectUtility.SetStaticEditorFlags(o, 0); }
+    }
+    /// Dans la gaine, à l'étage des labos ; les vantaux du palier s'ouvrent avec ceux de la cabine.
+    static Cabine PoserCabine(UnityEngine.SceneManagement.Scene scene)
+    {
+        foreach (var x in scene.GetRootGameObjects().Where(x => x.name is "Cabine" or "Cabine_trajet").ToArray()) Object.DestroyImmediate(x); GameObject Un(string n, Vector3 p) { var g = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(CAB)); g.name = n; g.transform.position = p; return g; } var o = Un("Cabine", new(-1.6f, ETAGE, 2.70f)); var k = o.GetComponent<Cabine>(); k.fixe = true; Paliers(); var ts = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None); k.vantaux = new[] { "G0", "D0", "G", "D", "G2", "D2" }.Select(n => ts.FirstOrDefault(t => t.name == "Palier_porte_" + n)).ToArray(); k.seuils = Enumerable.Range(0, 3).Select(e => ts.Select(t => t.GetComponent<BoxCollider>()).FirstOrDefault(c => c && c.transform.parent && c.transform.parent.name == "Collisions" && c.size.z < .06f && (c.transform.position - new Vector3(-1.6f, e * ETAGE + 1.04f, 1.475f)).magnitude < .15f)).ToArray(); foreach (var c in k.seuils) if (c) c.name = "Palier"; k.palier = new[] { k.vantaux[2], k.vantaux[3] }; k.barrieres = new[] { k.barrieres[0], k.seuils[1] }; V("ascenseur à chaque étage", k.vantaux.All(t => t) && k.seuils.All(t => t), $"{k.vantaux.Count(t => t)} vantaux, {k.seuils.Count(t => t)} barrières");
+        V("cabine à l'étage", k.palier.All(t => t) && k.barrieres.All(t => t), "deux vantaux et leur barrière"); if (k.palier.All(t => t)) V("vantaux du palier", k.palier[0].GetComponent<Renderer>().bounds.center.x < k.palier[1].GetComponent<Renderer>().bounds.center.x, "gauche puis droite");
+        var tr = Un("Cabine_trajet", new(-1.6f, ETAGE, -400)); /* loin de tout, au même niveau : on y roule, puis on est remis à la même place dans la vraie cabine */ var de = Object.FindFirstObjectByType<Dehors>(FindObjectsInactive.Include); de.pieces = de.pieces.Where(q => q.center.z > -300).Append(new Bounds(tr.transform.position + Vector3.up * 1.2f, new(6, 16, 6))).ToArray(); EditorUtility.SetDirty(de); tr.SetActive(false); return k;
+    }
+#endif
+    /// La cabine du trajet, dans la scène de lancement.
+    static void CabineLancement(Lancement l)
+    {
+        var p = AssetDatabase.LoadAssetAtPath<GameObject>(CAB); if (!p) { V("cabine du lancement", false, "absente"); return; } var o = (GameObject)PrefabUtility.InstantiatePrefab(p); o.transform.position = new(0, 0, 50); l.cabine = o.GetComponent<Cabine>(); foreach (var b in o.GetComponents<Collider>()) Object.DestroyImmediate(b); var g = new GameObject("Oeil"); var c = g.AddComponent<Camera>(); if (Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length == 0) g.AddComponent<AudioListener>(); c.nearClipPlane = .03f; c.farClipPlane = 30; c.depth = 5; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = Color.black; l.oeil = c;
+#if !CLUB_LEGER
+        var hd = g.AddComponent<HDAdditionalCameraData>(); hd.clearColorMode = HDAdditionalCameraData.ClearColorMode.Color; hd.backgroundColorHDR = Color.black; hd.antialiasing = HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+        var v = new GameObject("Image").AddComponent<Volume>(); v.isGlobal = true; v.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Equipements/18-Batiment/Ambiance.asset"); // la même image que dans le bâtiment : exposition, blancs, contraste
+        V("image de la cabine", v.sharedProfile, "profil du bâtiment");
+#else
+        var v = new GameObject("Image").AddComponent<Volume>(); v.isGlobal = true; v.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(RE + "Image.asset"); V("image de la cabine", v.sharedProfile, "profil léger"); UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(c).renderPostProcessing = true;
+#endif
+        o.SetActive(false); g.SetActive(false);
+    }
+}

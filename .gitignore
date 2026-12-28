@@ -1,0 +1,17 @@
+# Unity
+[Ll]ibrary/
+[Tt]emp/
+[Ll]ogs/
+[Bb]uilds/
+[Uu]ser[Ss]ettings/
+*.csproj.user
+# .NET
+bin/
+obj/
+# Python
+__pycache__/
+# Signature : jamais dans le dépôt
+*.pfx
+*.p12
+*.cle
+*.key

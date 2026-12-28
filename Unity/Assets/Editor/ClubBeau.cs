@@ -1,0 +1,48 @@
+#if !CLUB_LEGER
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+/// Le bâtiment du club (prologue) reçoit le même soin que la Maison du Réseau : un mur à motif, des chaises de couleur, des plantes, des spots. Et les visages, partout, prennent mieux la lumière.
+public static partial class ImportCordon
+{
+    const uint COUCHE_GENS = 2; // couche de rendu « Light Layer 1 »
+    /// Les personnes reçoivent un peu plus de lumière ambiante que les murs : sans cela, un visage à contre-jour devient une silhouette.
+    static void RehausserPersonnes()
+    {
+        var hd = GraphicsSettings.currentRenderPipeline as HDRenderPipelineAsset; var so = new SerializedObject(hd); so.FindProperty("m_RenderPipelineSettings.supportLightLayers").boolValue = true; so.ApplyModifiedProperties(); EditorUtility.SetDirty(hd); int n = 0;
+        foreach (var g in Gens) { string f = $"{D}/{g.n}.prefab"; var o = PrefabUtility.LoadPrefabContents(f); foreach (var r in o.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { r.renderingLayerMask = 1 | COUCHE_GENS; n++; } PrefabUtility.SaveAsPrefabAsset(o, f); PrefabUtility.UnloadPrefabContents(o); }
+        foreach (var (f, k) in new[] { (BA + "Ambiance.asset", 1.9f), (QU + "Dehors.asset", 1.35f) }) { var v = AssetDatabase.LoadAssetAtPath<VolumeProfile>(f); if (!v.TryGet<IndirectLightingController>(out var c)) { c = v.Add<IndirectLightingController>(false); AssetDatabase.AddObjectToAsset(c, v); } c.indirectDiffuseLightingMultiplier.Override(k); c.indirectDiffuseLightingLayers.Override((UnityEngine.Rendering.HighDefinition.RenderingLayerMask)COUCHE_GENS); c.reflectionLightingMultiplier.Override(1); EditorUtility.SetDirty(c); EditorUtility.SetDirty(v); }
+        V("visages éclairés", n > 10, $"{n} maillages de personnes");
+    }
+    public static void ClubBeau()
+    {
+        F = new Fiche { dossier = "38-Mobilier-salles" }; { var f0 = F; F = new Fiche { dossier = "20-Personnages" }; RehausserPersonnes(); F = f0; } var scene = EditorSceneManager.OpenScene(SCENE); Physics.SyncTransforms(); foreach (var x in scene.GetRootGameObjects().Where(x => x.name is "Ambiance_club" or "Accents").ToArray()) Object.DestroyImmediate(x); var rac = new GameObject("Ambiance_club").transform; var acc = new GameObject("Accents").transform;
+        var bat = Object.FindObjectsByType<Collider>(FindObjectsSortMode.None).Where(c => !c.isTrigger && (c.name.StartsWith("Mur") || c.name.Contains("mur") || c.transform.root.name.StartsWith("Batiment"))).ToArray(); Debug.Log($"CORDON murs {bat.Length} : " + string.Join(", ", bat.Take(12).Select(c => c.name + " " + c.bounds.min.ToString("F2") + c.bounds.max.ToString("F2"))));
+        // la grande salle, mesurée au rayon depuis son centre, au-dessus des meubles
+        float Mur(Vector3 o, Vector3 d) => Physics.RaycastAll(o, d, 30, ~0, QueryTriggerInteraction.Ignore).Where(h => !h.rigidbody && !h.collider.GetComponentInParent<Personnage>()).Select(h => h.distance).DefaultIfEmpty(0).Min(); var ce = new Vector3(0, 2.35f, 0); float x1 = ce.x + Mur(ce, Vector3.right), x0 = ce.x - Mur(ce, Vector3.left), z1 = ce.z + Mur(ce, Vector3.forward), z0 = ce.z - Mur(ce, Vector3.back); Debug.Log($"CORDON grande salle x {x0:F2} à {x1:F2}, z {z0:F2} à {z1:F2}");
+        // mur à motif : la fibre de couleur, sur le mur du fond opposé au tableau
+        var im = AssetDatabase.LoadAssetAtPath<Texture2D>(DECO + "Textures/atelier.png"); var mo = MatSalle("Motif_salle_club"); mo.SetTexture("_BaseColorMap", im); mo.SetColor("_BaseColor", Color.white); mo.SetFloat("_Smoothness", .28f); FiniSalle(mo); float la = z1 - z0 - .01f, bas = .08f, ha = 2.72f;
+        { var o = new GameObject("Motif_club"); o.transform.SetParent(rac, false); o.transform.SetPositionAndRotation(new(x1 - .004f, bas + ha / 2, (z0 + z1) / 2), Quaternion.LookRotation(Vector3.right)); string f = SAL + "Modeles/Motif_club.asset"; AssetDatabase.DeleteAsset(f); var me = new Mesh { name = "Motif_club", vertices = new Vector3[] { new(-la / 2, -ha / 2, 0), new(la / 2, -ha / 2, 0), new(la / 2, ha / 2, 0), new(-la / 2, ha / 2, 0) }, uv = new Vector2[] { new(0, 0), new(1, 0), new(1, 1), new(0, 1) }, triangles = new[] { 0, 2, 1, 0, 3, 2 } }; me.RecalculateNormals(); me.RecalculateTangents(); AssetDatabase.CreateAsset(me, f); o.AddComponent<MeshFilter>().sharedMesh = me; var r = o.AddComponent<MeshRenderer>(); r.sharedMaterial = mo; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveGI = ReceiveGI.LightProbes; GameObjectUtility.SetStaticEditorFlags(o, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic); }
+        // chaises : trois couleurs du club, réparties au hasard mais toujours pareilles
+        var teintes = new[] { "#D9713C", "#2F6FA8", "#E3E6EA" }; int ch = 0; foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(t => t.name.StartsWith("Chaise") && t.GetComponent<LODGroup>())) { int k = Mathf.Abs(Mathf.RoundToInt(t.position.x * 7.3f) * 31 + Mathf.RoundToInt(t.position.z * 5.7f) * 17) % 3; ColorUtility.TryParseHtmlString(teintes[k], out var c); foreach (var r in t.GetComponentsInChildren<MeshRenderer>()) { r.sharedMaterials = r.sharedMaterials.Select(m => { if (!m || !(EstCoque(m) || m.name.StartsWith("Coque_club_"))) return m; var a = MatSalle("Coque_club_" + k); a.CopyPropertiesFromMaterial(m); a.SetColor("_BaseColor", c); return FiniSalle(a); }).ToArray(); } ch++; }
+        // plantes : dans les coins libres de la salle, du hall et de la cour, loin des portes et des gens
+        int pl = 0; bool Libre(Vector3 p, float r) => !Physics.CheckBox(p + Vector3.up * 1.05f, new Vector3(r, .95f, r), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore) && !Object.FindObjectsByType<PorteBattante>(FindObjectsSortMode.None).Any(q => { var d = q.transform.position - p; d.y = 0; return d.magnitude < 1.5f; }) && !Object.FindObjectsByType<Personnage>(FindObjectsInactive.Include, FindObjectsSortMode.None).Any(q => { var d = q.transform.position - p; d.y = 0; return d.magnitude < 1; });
+        void Coin(string m, float r, Vector3 centre, Vector3 dx, Vector3 dz) { var c = centre + Vector3.up * 2.35f; float ax = Mur(c, dx), az = Mur(c, dz); for (int k = 0; k < 12; k++) { foreach (var p in new[] { centre + dx * (ax - r - .06f - k * .25f) + dz * (az - r - .06f), centre + dx * (ax - r - .06f) + dz * (az - r - .06f - k * .25f) }) { if (!Libre(p, r)) continue; var o = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"{SAL}{m}.prefab")); o.transform.SetParent(rac, false); o.transform.SetPositionAndRotation(p, Quaternion.Euler(0, 40 + pl * 97, 0)); Physics.SyncTransforms(); Debug.Log($"CORDON plante {m} en {p:F2}"); pl++; return; } } }
+        foreach (var (sx, sz, m, r) in new[] { (1, 1, "potted_plant_01", .30f), (-1, 1, "potted_plant_02", .34f), (-1, -1, "potted_plant_01", .30f), (1, -1, "potted_plant_02", .34f) }) Coin(m, r, new Vector3(0, 0, 0), Vector3.right * sx, Vector3.forward * sz);
+        foreach (var (c, m, r) in new[] { (new Vector3(-9.5f, 0, -5), "potted_plant_01", .30f), (new Vector3(-9.5f, 0, 1), "potted_plant_02", .34f) }) foreach (int s in new[] { -1, 1 }) Coin(m, r, c, Vector3.right * s, Vector3.forward * -s);
+        // lumière : fond adouci, spots chauds sur le mur à motif et le long du couloir
+        var noir = MatSpot(); var le = MatLentille(); var cy = Cylindre("Spot"); int sp = 0; float plaf = 0; { var c = new Vector3(.4f, 1.8f, .4f); if (Physics.Raycast(c, Vector3.up, out var h, 5)) plaf = h.point.y; } if (plaf < 2.4f) plaf = 2.8f; Debug.Log($"CORDON plafond {plaf:F2}");
+        foreach (var l in Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(l => l.type == LightType.Rectangle)) { var b = PrefabUtility.GetCorrespondingObjectFromSource(l); float i0 = b ? b.intensity : l.intensity; if (b) l.intensity = i0 * .92f; EditorUtility.SetDirty(l); PrefabUtility.RecordPrefabInstancePropertyModifications(l); }
+        MeshRenderer Forme(string n, Material m, Vector3 p, Quaternion q, Vector3 s) { var o = new GameObject(n); o.transform.SetParent(acc, false); o.transform.SetPositionAndRotation(p, q); o.transform.localScale = s; o.AddComponent<MeshFilter>().sharedMesh = cy; var r = o.AddComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveGI = ReceiveGI.LightProbes; GameObjectUtility.SetStaticEditorFlags(o, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic); return r; }
+        void Spot(Vector3 p, Vector3 vise, float cd) { var t = p + Vector3.down * .10f; var q = Quaternion.LookRotation(vise - t); Forme("Tige", noir, p + Vector3.down * .035f, Quaternion.identity, new(.014f, .035f, .014f)); Forme("Corps", noir, t, q * Quaternion.Euler(90, 0, 0), new(.075f, .062f, .075f)); Forme("Lentille", le, t + q * Vector3.forward * .0615f, q * Quaternion.Euler(90, 0, 0), new(.058f, .001f, .058f)); Cuite(acc, "Accent", t + q * Vector3.forward * .08f, q, cd, 58, 16, 3300, 6); sp++; }
+        int nb = Mathf.RoundToInt(la / 1.35f); for (int i = 0; i < nb; i++) { float z = z0 + la * (i + .5f) / nb; Spot(new(x1 - 1.05f, plaf, z), new(x1, 1.5f, z), 1500); }
+        for (float x = -5; x < 9; x += 2.3f) Spot(new(x, plaf, -5.0f), new(x, 1.35f, -6.1f), 900);
+        V("club embelli", ch > 20 && sp > 8 && pl > 2, $"{ch} chaises, {pl} plantes, {sp} spots"); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(scene); Debug.Log("CORDON CONTROLE " + (ok ? "OK" : "ECART")); EditorApplication.Exit(ok ? 0 : 3);
+    }
+}
+#endif
