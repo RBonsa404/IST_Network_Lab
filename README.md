@@ -15,7 +15,7 @@ Jeu de formation aux réseaux du Club Informatique de l'Institut Supérieur de T
 ![Windows](https://img.shields.io/badge/Windows-10_et_11-0078D4)
 ![Niveaux](https://img.shields.io/badge/Niveaux-29-F5A623)
 
-**[Télécharger l'installateur](https://github.com/RBonsa404/IST_Network_Lab/releases/latest)**
+**[Page des versions](https://github.com/RBonsa404/IST_Network_Lab/releases)** · l'installateur y sera déposé à la sortie publique
 
 <img src="images/accueil.jpg" alt="Menu d'accueil du jeu, dans la salle du club" width="860" />
 
@@ -103,12 +103,14 @@ Après le prologue, les 29 niveaux s'enchaînent, de une à cinq étoiles. Une v
 | Atelier libre | poser et câbler ce qu'on veut |
 | Panne du jour | un défaut à trouver en cinq minutes |
 | Calcul d'adresses | un entraînement sans fin |
+| Aide-mémoire | une fiche par niveau atteint : l'essentiel, les mots de l'examen, les commandes |
+| Mon parcours | niveaux, médailles et notions travaillées, à enregistrer en image |
 | Journal du formateur | un tableau des résultats, écrit sur le PC ; rien n'est envoyé sur Internet |
 
 ## Installation
 
-1. Télécharger l'installateur dans la page des [versions](https://github.com/RBonsa404/IST_Network_Lab/releases/latest).
-2. L'ouvrir. Il choisit la version qui convient au PC, complète ou légère ; on peut cocher l'autre, ou les deux.
+1. Prendre l'installateur, à sa sortie publique, dans la page des [versions](https://github.com/RBonsa404/IST_Network_Lab/releases).
+2. L'ouvrir (un seul fichier d'environ 650 Mo, les deux versions comprises). Il choisit la version qui convient au PC, complète ou légère ; on peut cocher l'autre, ou les deux.
 3. Lancer **IST Network Lab** depuis le menu Démarrer.
 
 L'installation se fait sans droits d'administrateur et sans rien ajouter d'autre. La désinstallation passe par les paramètres de Windows et demande avant de toucher aux parties sauvegardées.
@@ -123,6 +125,7 @@ L'installation se fait sans droits d'administrateur et sans rien ajouter d'autre
 | Système | Windows 10 ou 11, 64 bits | Windows 10 ou 11, 64 bits |
 | Mémoire vive | 8 Go | 8 Go, 16 Go conseillés |
 | Mémoire graphique | puce intégrée | 2 Go, 3 Go ou plus conseillés |
+| Espace disque | 1,3 Go | 1,3 Go |
 
 La version complète est un peu plus lourde et peut ne pas fonctionner sur toutes les machines. En dessous d'environ 3 Go de mémoire graphique, elle démarre avec une image un peu simplifiée et limitée à 45 ou 30 images par seconde. Le jeu le signale, et tout reste modifiable dans les paramètres.
 
@@ -140,6 +143,8 @@ La version complète est un peu plus lourde et peut ne pas fonctionner sur toute
 | `N` | ouvrir le carnet |
 | `Entrée` | parole suivante |
 | `Échap` | pause |
+
+Au premier lancement, le jeu règle sa beauté sur le PC. Si l'image ralentit ensuite, il baisse de lui-même un peu de finesse, puis la remonte dès que possible (**Fluidité automatique**, rubrique **Image**).
 
 Une manette branchée est reconnue, et le jeu affiche alors ses boutons. Les touches se modifient dans **Paramètres**, rubrique **Commandes**.
 

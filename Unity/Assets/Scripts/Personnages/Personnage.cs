@@ -22,6 +22,7 @@ public partial class Personnage : MonoBehaviour
     }
     void OnDestroy() { if (pret && g.IsValid()) g.Destroy(); }
     void Start() => Preparer();
+    readonly float[] voulu = new float[3];
     void LateUpdate() => Pas(Time.deltaTime);
 
     public void Dire(float duree) { Preparer(); if (!Parle && poids[1] < .05f) Choisir(1, true); if (!Parle) { change = 7; if (groupe != null && poids[1] < .05f) actif[0] = 0; } Parle = true; finParole = duree; }
@@ -33,7 +34,7 @@ public partial class Personnage : MonoBehaviour
     public void Pas(float dt)
     {
         Preparer(); if (EstAssis != (bool)siege) Siege(); if (Parle && (finParole -= dt) <= 0) Parle = false; if (Tenue == Posture.Telephone && !Parle && (raccroche -= dt) <= 0) Tenir(Posture.Debout); else if (Parle) raccroche = 1.2f; if (!EstAssis) Deplacer(dt);
-        float m = Mathf.Clamp01(avance / (vitesseMarche * .6f)), p = Parle ? 1 - m : 0; float[] voulu = { 1 - Mathf.Max(m, p), p, m }; float s = 0; for (int i = 0; i < 3; i++) { poids[i] = Mathf.MoveTowards(poids[i], voulu[i], dt / (i == 1 ? .6f : .55f)); s += poids[i]; } Varier(dt); appele = Mathf.MoveTowards(appele, appel && Tenue == Posture.Telephone ? 1 : 0, dt / .6f); float[] tot = new float[4]; for (int i = 0; i < 3; i++) tot[i] = Doux(poids[i] / s); { float a = Ampleur(dt); tot[0] += tot[1] * (1 - a); tot[1] *= a; } tot[3] = (tot[0] + tot[1]) * Doux(appele); tot[0] *= 1 - Doux(appele); tot[1] *= 1 - Doux(appele); for (int i = 0; i < cl.Length; i++) mel.SetInputWeight(i, tot[groupe[i]] * Doux(part[i]) / (groupe[i] < 2 ? Mathf.Max(.01f, reste[groupe[i]]) : 1));
+        float m = Mathf.Clamp01(avance / (vitesseMarche * .6f)), p = Parle ? 1 - m : 0; voulu[0] = 1 - Mathf.Max(m, p); voulu[1] = p; voulu[2] = m; float s = 0; for (int i = 0; i < 3; i++) { poids[i] = Mathf.MoveTowards(poids[i], voulu[i], dt / (i == 1 ? .6f : .55f)); s += poids[i]; } Varier(dt); appele = Mathf.MoveTowards(appele, appel && Tenue == Posture.Telephone ? 1 : 0, dt / .6f); float[] tot = new float[4]; for (int i = 0; i < 3; i++) tot[i] = Doux(poids[i] / s); { float a = Ampleur(dt); tot[0] += tot[1] * (1 - a); tot[1] *= a; } tot[3] = (tot[0] + tot[1]) * Doux(appele); tot[0] *= 1 - Doux(appele); tot[1] *= 1 - Doux(appele); for (int i = 0; i < cl.Length; i++) mel.SetInputWeight(i, tot[groupe[i]] * Doux(part[i]) / (groupe[i] < 2 ? Mathf.Max(.01f, reste[groupe[i]]) : 1));
         if (poids[2] <= 0 && appui is { Length: 4 }) cl[2].SetTime(Mathf.Repeat(appui[0] + DEPART, 1) * marche.length); cl[2].SetSpeed(Mathf.Max(.2f, avance / vitesseMarche)); g.Evaluate(dt); if (EstAssis) Asseoir(); else if (!brut) Pieds(dt); Visage(dt); Mains(dt);
     }
     // ------------------------------------------------------------------ variété : on n'attend pas et on ne parle pas toujours pareil
@@ -74,7 +75,7 @@ public partial class Personnage : MonoBehaviour
     /// Une porte fermée devant : il s'arrête hors du battement, l'ouvre, attend qu'elle soit grande ouverte.
     bool Porte()
     {
-        foreach (float h in new[] { 1.2f, .5f }) if (Physics.Raycast(transform.position + Vector3.up * h + transform.forward * .24f, transform.forward, out var x, 1.05f, ~0, QueryTriggerInteraction.Ignore) && x.collider.GetComponentInParent<PorteBattante>() is { } p) for (int i = 0; i < p.vantaux.Length; i++) if (x.transform.IsChildOf(p.vantaux[i].axe) && p.Angle(i) < 78) { p.Pousser(i, 20); return true; } return false;
+        foreach (float h in new[] { 1.2f, .5f }) if (Physics.Raycast(transform.position + Vector3.up * h + transform.forward * .24f, transform.forward, out var x, 1.05f, ~0, QueryTriggerInteraction.Ignore) && x.collider.GetComponentInParent<PorteBattante>() is { } p && p.vantaux.Length < 3 /* jamais la porte d'une baie : ouverte, elle barre l'allée */) for (int i = 0; i < p.vantaux.Length; i++) if (x.transform.IsChildOf(p.vantaux[i].axe) && p.Angle(i) < 78) { p.Pousser(i, 20); return true; } return false;
     }
 
     // ------------------------------------------------------------------ pieds : posés, ils ne bougent plus ; la capture vient d'acteurs d'autres proportions

@@ -22,7 +22,8 @@ public class RenduClub : Rendu
     public static Vector3 Blanc(float t)
     {
         var c = ColorUtils.ColorBalanceToLMSCoeffs(t, 0); float l = .390405f + .549941f + .00892632f, m = .0708416f + .963172f + .00135775f, s = .0231082f + .128021f + .936245f; l *= c.x; m *= c.y; s *= c.z;
-        return new Vector3(2.85847f * l - 1.62879f * m - .0248910f * s, -.210182f * l + 1.15820f * m + .000324281f * s, -.0418120f * l - .118169f * m + 1.06867f * s);
+        var g = new Vector3(2.85847f * l - 1.62879f * m - .0248910f * s, -.210182f * l + 1.15820f * m + .000324281f * s, -.0418120f * l - .118169f * m + 1.06867f * s);
+        return Vector3.Scale(g, Vector3.Lerp(Vector3.one, new Vector3(1.12f, .95f, 1), -t / 42)); // écart mesuré sur les murs avec la version complète, qui équilibre ses blancs dans un autre espace de couleurs
     }
     public void Regler(Vector3 p)
     {
@@ -47,11 +48,12 @@ public class RenduClub : Rendu
         var s = Soir.Actif; int n = s ? Mathf.Min(4, s.Proches.Length) : 0; for (int i = 0; i < n; i++) { var f = s.Proches[i]; lp[i] = new Vector4(f.p.x, f.p.y, f.p.z, 1 / (f.portee * f.portee)); lc[i] = new Vector4(1, .70f, .38f, 0) * (f.candelas / Mathf.PI); lc[i].w = f.candelas > 1000 ? 1 : 0; } Shader.SetGlobalVectorArray("_ClubLampe", lp); Shader.SetGlobalVectorArray("_ClubLampeC", lc); Shader.SetGlobalFloat("_ClubLampes", n);
     }
     public void Choisir(int n) { var r = new Reglages(); r.Prendre(n); derniers = r; Appliquer(r); }
+    protected override void Affiner() { if (moteur && Application.isPlaying) moteur.renderScale = Mathf.Clamp(Reglages.A.echelle * Fluide.Part, .4f, 1); }
     public override void Appliquer(Reglages r)
     {
         int n = Mathf.Clamp(r.ombres, 0, 3); if (r.halo || r.occlusion) n = Mathf.Max(n, 2); Niveau = n; var u = moteur; bool direct = n < 2; int o = Mathf.Clamp(r.ombres, 0, 3);
         // Un seul moteur de rendu, réglé à chaud. En changer en cours de route ferait perdre la lumière cuite des pièces.
-        u.renderScale = Application.isPlaying ? Mathf.Clamp(r.echelle, .4f, 1) : 1; u.msaaSampleCount = new[] { 1, 2, 4 }[Mathf.Clamp(r.lissage, 0, 2)]; u.supportsHDR = !direct; u.mainLightShadowmapResolution = new[] { 256, 1024, 2048, 4096 }[o]; u.shadowCascadeCount = new[] { 2, 2, 3, 4 }[o]; u.shadowDistance = new[] { 10f, 40, 70, 130 }[o]; douces = o >= 2; if (soleil) soleil.shadows = douces ? LightShadows.Soft : LightShadows.Hard;
+        u.renderScale = Application.isPlaying ? Mathf.Clamp(r.echelle * Fluide.Part, .4f, 1) : 1; u.msaaSampleCount = new[] { 1, 2, 4 }[Mathf.Clamp(r.lissage, 0, 2)]; u.supportsHDR = !direct; u.mainLightShadowmapResolution = new[] { 256, 1024, 2048, 4096 }[o]; u.shadowCascadeCount = new[] { 2, 2, 3, 4 }[o]; u.shadowDistance = new[] { 10f, 40, 70, 130 }[o]; douces = o >= 2; if (soleil) soleil.shadows = douces ? LightShadows.Soft : LightShadows.Hard;
         foreach (var d in u.rendererDataList) if (d) foreach (var f in d.rendererFeatures) if (f) f.SetActive(n >= 2 && r.occlusion);
         void K(string k, bool oui) { if (oui) Shader.EnableKeyword(k); else Shader.DisableKeyword(k); } K("QUALITE_BAS", r.relief == 0); K("SANS_OMBRE", r.ombres == 0); K("TON_DIRECT", direct); Commun(r); luminosite = r.luminosite; if (halo == null && GetComponent<Volume>() is { } v && v.sharedProfile) v.sharedProfile.TryGet(out halo); if (halo != null) halo.active = r.halo;
         foreach (var c in Camera.allCameras) { var a = c.GetUniversalAdditionalCameraData(); a.renderPostProcessing = !direct; a.antialiasing = AntialiasingMode.None; a.renderShadows = r.ombres > 0; c.allowHDR = !direct; c.allowMSAA = u.msaaSampleCount > 1; }

@@ -57,6 +57,7 @@ public class Plan : MonoBehaviour
         void Mettre(float f, int k) { tas.Add((f, k)); int i = tas.Count - 1; while (i > 0) { int p = (i - 1) / 2; if (tas[p].f <= tas[i].f) break; (tas[p], tas[i]) = (tas[i], tas[p]); i = p; } }
         int Tirer() { int k = tas[0].k; tas[0] = tas[^1]; tas.RemoveAt(tas.Count - 1); int i = 0; while (true) { int c = 2 * i + 1; if (c >= tas.Count) break; if (c + 1 < tas.Count && tas[c + 1].f < tas[c].f) c++; if (tas[i].f <= tas[c].f) break; (tas[c], tas[i]) = (tas[i], tas[c]); i = c; } return k; }
         g[de] = 0; pere[de] = -1; Mettre(H(de), de); bool trouve = false;
+        { int c0 = Case(e, a), x0 = c0 % e.l, y0 = c0 / e.l; for (int j = -4; j <= 4; j++) for (int i = -4; i <= 4; i++) { int u = x0 + i, v = y0 + j, d2 = i * i + j * j; if (d2 > 16 || u < 0 || v < 0 || u >= e.l || v >= e.h) continue; int q = v * e.l + u; if (e.gene[q] == 2 || q == de) continue; float c = 3 * Mathf.Sqrt(d2); if (c < g[q]) { g[q] = c; pere[q] = -1; Mettre(c + H(q), q); } } } // au ras d'un meuble, la case la plus proche peut être une poche fermée : on part aussi des autres, à moins de 40 cm
         while (tas.Count > 0)
         {
             int k = Tirer(); if (clos[k]) continue; clos[k] = true; if (k == vers) { trouve = true; break; } int x = k % e.l, y = k / e.l;

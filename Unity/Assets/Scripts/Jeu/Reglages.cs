@@ -11,7 +11,7 @@ public class Reglages
     // image
     public int rendu = -1; /* version où les réglages ont été faits : 0 légère, 1 complète */ public int niveau = -1; // -1 : choisi au premier lancement selon la machine ; 0 à 3 : bas, moyen, élevé, ultra ; 4 : personnalisé
     public int largeur, hauteur, plein = 1, ips = 60; public bool synchro = true; public bool avis; /* réglages baissés pour la machine : à dire une fois au joueur */ public float echelle = 1, champ = 62, luminosite = 1;
-    public int ombres = 2, textures = 2, lissage = 2, reflets = 1, relief = 1, details = 2, personnages = 2; public bool occlusion = true, halo = true;
+    public int ombres = 2, textures = 2, lissage = 2, reflets = 1, relief = 1, details = 2, personnages = 2; public bool occlusion = true, halo = true, fluide = true;
     // son
     public float general = 1, voix = 1, musique = .6f, ambiance = .8f, bruitages = .9f; public bool muetFond = true;
     // jeu
@@ -23,7 +23,7 @@ public class Reglages
     static string Chemin => essai >= 0 || Environment.GetEnvironmentVariable("ESSAI_VRAM") != null ? Path.Combine(Path.GetTempPath(), "istnl-essai-reglages.json") : Path.Combine(Application.persistentDataPath, "reglages.json");
     static Reglages Lire()
     {
-        if (essai >= 0) { var e = new Reglages(); e.Prendre(Mathf.Clamp(int.Parse(Environment.GetCommandLineArgs()[essai + 1]), 0, 3)); e.niveau = 4; e.rendu = Rendu.Complet ? 1 : 0; e.ips = 0; e.synchro = false; return e; }
+        if (essai >= 0) { var e = new Reglages(); e.Prendre(Mathf.Clamp(int.Parse(Environment.GetCommandLineArgs()[essai + 1]), 0, 3)); e.niveau = 4; e.rendu = Rendu.Complet ? 1 : 0; e.ips = 0; e.synchro = false; e.fluide = false; return e; }
         try { if (File.Exists(Chemin)) { var r = JsonUtility.FromJson<Reglages>(File.ReadAllText(Chemin)); if (r != null) { r.touches ??= Array.Empty<int>(); if (r.niveau < 0) r.Adapter(); return r; } } } catch (Exception e) { Debug.LogWarning("Réglages illisibles, valeurs d'origine : " + e.Message); }
         var n = new Reglages(); n.Adapter(); return n;
     }
@@ -36,8 +36,7 @@ public class Reglages
     /// Réglages d'origine d'un niveau : ce que chaque option vaut, du plus léger au plus beau.
     public void Prendre(int n)
     {
-        niveau = n; ombres = new[] { 0, 1, 2, 3 }[n]; textures = new[] { 0, 1, 2, 2 }[n]; lissage = new[] { 0, 1, 2, 2 }[n]; reflets = n == 0 ? 0 : 1; relief = n == 0 ? 0 : 1; details = new[] { 0, 1, 2, 3 }[n]; personnages = new[] { 0, 1, 2, 2 }[n]; occlusion = halo = n >= 2; echelle = n == 0 ? .75f : 1;
-    }
+        niveau = n; ombres = new[] { 0, 1, 2, 3 }[n]; textures = new[] { 0, 1, 2, 2 }[n]; lissage = new[] { 0, 1, 2, 2 }[n]; reflets = n == 0 ? 0 : 1; relief = n == 0 ? 0 : 1; details = new[] { 0, 1, 2, 3 }[n]; personnages = new[] { 0, 1, 2, 2 }[n]; occlusion = halo = n >= 2; echelle = n == 0 ? .75f : n == 1 && Rendu.Complet ? .85f : 1;    }
 
     static bool Integree(string g) => g.Contains("intel") && !g.Contains("arc") || g.Contains("radeon(tm) graphics") || g.Contains("vega") || g.Contains("microsoft basic");
     /// Mémoire graphique en Mo ; 0 pour une puce intégrée. ESSAI_VRAM : fait semblant, pour les essais.

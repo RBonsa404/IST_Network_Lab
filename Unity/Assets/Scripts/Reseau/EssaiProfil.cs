@@ -22,6 +22,14 @@ public class EssaiProfil : MonoBehaviour
         IEnumerator Image(string n) { jo.Regarder(0, 6); yield return new WaitForSecondsRealtime(.7f); ScreenCapture.CaptureScreenshot(d + "/" + n + ".png"); yield return new WaitForSecondsRealtime(.3f); }
         IEnumerator Sans<T>(string n) where T : Behaviour { var l = FindObjectsByType<T>(FindObjectsSortMode.None).Where(x => x.enabled).ToList(); foreach (var x in l) x.enabled = false; yield return Mesurer($"sans {n} ({l.Count})"); foreach (var x in l) if (x) x.enabled = true; }
 #if !CLUB_LEGER
+        if (Environment.GetEnvironmentVariable("PROFIL") == "marques")
+        {
+            // construction de développement : temps de chaque tâche du fil principal
+            var noms = new List<Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle>(); Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetAvailable(noms); var rec = new List<(string n, Unity.Profiling.ProfilerRecorder r)>();
+            foreach (var h in noms) { var q = Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetDescription(h); if (q.UnitType != Unity.Profiling.ProfilerMarkerDataUnit.TimeNanoseconds) continue; rec.Add((q.Category + " / " + q.Name, new Unity.Profiling.ProfilerRecorder(h, 1, Unity.Profiling.ProfilerRecorderOptions.Default | Unity.Profiling.ProfilerRecorderOptions.CollectOnlyOnCurrentThread | Unity.Profiling.ProfilerRecorderOptions.StartImmediately))); }
+            yield return Mesurer("mise en route"); var som = new double[rec.Count]; var fois = new double[rec.Count]; int im = 0; float y1 = jo.transform.eulerAngles.y; for (float t = 0; t < 10; t += Time.unscaledDeltaTime) { jo.Regarder(y1 + 72 * t, 6); jo.Avancer(Vector2.zero, false, false, Time.deltaTime); yield return null; im++; for (int i = 0; i < rec.Count; i++) if (rec[i].r.Count > 0) { var e = rec[i].r.GetSample(rec[i].r.Count - 1); som[i] += e.Value; fois[i] += e.Count; } }
+            j.WriteLine($"{im} images, {rec.Count} tâches suivies"); foreach (var i in Enumerable.Range(0, rec.Count).OrderByDescending(i => som[i]).Take(140)) j.WriteLine($"{som[i] / im / 1e6:F3} ms  x{fois[i] / im:F1}  {rec[i].n}"); foreach (var (_, r) in rec) r.Dispose(); j.Close(); Application.Quit(); yield break;
+        }
         if (Environment.GetEnvironmentVariable("PROFIL") is { Length: > 0 } quoi)
         {
             // comparaisons en alternance dans la même partie : l'état de la machine (secteur, chaleur) pèse autant des deux côtés

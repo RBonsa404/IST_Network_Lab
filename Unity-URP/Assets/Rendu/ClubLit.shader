@@ -8,7 +8,7 @@ Shader "Club/Lit"
         _Metallic("Métal", Range(0,1)) = 0 _Smoothness("Poli", Range(0,1)) = .5 _MetallicRemapMin("", Float) = 0 _MetallicRemapMax("", Float) = 1 _SmoothnessRemapMin("", Float) = 0 _SmoothnessRemapMax("", Float) = 1 _AORemapMin("", Float) = 0 _AORemapMax("", Float) = 1
         _DetailMap("Grain", 2D) = "linearGrey" {} _DetailAlbedoScale("", Float) = 1 _DetailNormalScale("", Float) = 1 _DetailSmoothnessScale("", Float) = 1 _UVDetailsMappingMask("", Vector) = (1,0,0,0)
         [HDR] _EmissiveColor("Lumière émise (nits)", Color) = (0,0,0,1) _EmissiveColorMap("Lumière émise", 2D) = "white" {} _AlphaCutoff("Seuil", Range(0,1)) = .5
-        _CullMode("", Float) = 2 _SrcBlend("", Float) = 1 _DstBlend("", Float) = 0 _ZWrite("", Float) = 1 _SurfaceType("", Float) = 0 _DoubleSidedEnable("", Float) = 0 _AlphaCutoffEnable("", Float) = 0
+        _CullMode("", Float) = 2 _SrcBlend("", Float) = 1 _DstBlend("", Float) = 0 _ZWrite("", Float) = 1 _SurfaceType("", Float) = 0 _DoubleSidedEnable("", Float) = 0 _AlphaCutoffEnable("", Float) = 0 _Eclat("Lumière reçue (personnages)", Float) = 1
     }
     SubShader
     {
@@ -18,7 +18,7 @@ Shader "Club/Lit"
         TEXTURE2D(_BaseColorMap); SAMPLER(sampler_BaseColorMap); TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap); TEXTURE2D(_NormalMap); SAMPLER(sampler_NormalMap); TEXTURE2D(_DetailMap); SAMPLER(sampler_DetailMap); TEXTURE2D(_EmissiveColorMap); SAMPLER(sampler_EmissiveColorMap);
         CBUFFER_START(UnityPerMaterial)
         float4 _BaseColorMap_ST, _DetailMap_ST, _EmissiveColorMap_ST, _BaseColor, _EmissiveColor, _UVDetailsMappingMask;
-        float _NormalScale, _Metallic, _Smoothness, _MetallicRemapMin, _MetallicRemapMax, _SmoothnessRemapMin, _SmoothnessRemapMax, _AORemapMin, _AORemapMax, _DetailAlbedoScale, _DetailNormalScale, _DetailSmoothnessScale, _AlphaCutoff, _CullMode, _SrcBlend, _DstBlend, _ZWrite, _SurfaceType, _DoubleSidedEnable, _AlphaCutoffEnable;
+        float _NormalScale, _Metallic, _Smoothness, _MetallicRemapMin, _MetallicRemapMax, _SmoothnessRemapMin, _SmoothnessRemapMax, _AORemapMin, _AORemapMax, _DetailAlbedoScale, _DetailNormalScale, _DetailSmoothnessScale, _AlphaCutoff, _CullMode, _SrcBlend, _DstBlend, _ZWrite, _SurfaceType, _DoubleSidedEnable, _AlphaCutoffEnable, _Eclat;
         CBUFFER_END
         void Trouer(float2 uv) { 
         #ifdef _ALPHATEST_ON
@@ -93,7 +93,7 @@ Shader "Club/Lit"
                 #ifdef LIGHTMAP_ON
                 o.lm = float3(i.uv1 * unity_LightmapST.xy + unity_LightmapST.zw, .45 * (1 - DansPiece(o.ws + o.n * .35)));
                 #else
-                o.sh = Ambiance(o.ws, o.n);
+                o.sh = Ambiance(o.ws, o.n) * _Eclat;
                 #endif
                 return o;
             }

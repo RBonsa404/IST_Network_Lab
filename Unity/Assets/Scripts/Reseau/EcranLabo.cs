@@ -31,7 +31,7 @@ public partial class EcranLabo : MonoBehaviour
     void Choisir()
     {
         Aventure.EnCours = false; GarderAtelier(); partie = null; terminaux.Clear(); ouverts.Clear(); suivi = null; var p = Page("Niveaux"); Kit.Cadre("Titre", p, 96, 60, 900, 70).Texte("Le laboratoire", 52, Kit.Blanc, TextAnchor.MiddleLeft, true); int gagnes = Niveaux.Sum(n => Bits(Medailles(n.n))), total = Niveaux.Count() * 3; Kit.Cadre("Sous", p, 96, 132, 1100, 36).Texte($"Chaque niveau apprend une seule chose nouvelle. Médailles : {gagnes} sur {total}.", 24, Kit.Gris);
-        Kit.Bouton(p, 1480, 72, 340, 56, "Retour", Fermer, true); float y = 190; Niveau avant = null;
+        Kit.Bouton(p, 1480, 72, 340, 56, "Retour", Fermer, true); Kit.Bouton(p, 1190, 72, 270, 56, "Mon parcours", Parcours, false, 22); Kit.Bouton(p, 910, 72, 270, 56, "Aide-mémoire", () => AideMemoire(), false, 22); float y = 190; Niveau avant = null;
         foreach (var g in Niveaux.GroupBy(n => n.n >= 25 ? 6 : n.etoiles))
         {
             var t = Kit.Cadre("Groupe", p, 96, y, 330, 150); t.Texte(Etages[g.Key], 28, Kit.Blanc, TextAnchor.UpperLeft, true); Etoiles(t, 0, 44, g.Max(n => n.etoiles), 26); float x = 440; foreach (var n in g)
